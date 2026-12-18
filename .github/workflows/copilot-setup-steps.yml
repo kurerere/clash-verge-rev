@@ -31,9 +31,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Install gh-aw extension
-        uses: github/gh-aw-actions/setup-cli@77d9990c6365a3aec005be071518ac236abafce5 # v1.4.8
+        uses: github/gh-aw-actions/setup-cli@531b4eb8e45ae9920914b4b86d0660205f965ea3 # v1.4.14
         with:
-          version: v1.4.8
+          version: v1.4.14
       - name: Install Rust Stable
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -49,7 +49,7 @@ jobs:
       - name: Install Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '26.14.0'
+          node-version: '26.15.1'
           cache: 'pnpm'
       - name: Install frontend dependencies
         env:

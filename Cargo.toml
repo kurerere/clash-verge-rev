@@ -74,9 +74,9 @@ clash-verge-profile = { path = "crates/clash-verge-profile" }
 clash-verge-backup-archive = { path = "crates/clash-verge-backup-archive" }
 tracing-estuary = { git = "https://github.com/Tunglies/tracing-estuary.git", branch = "main" }
 tauri-plugin-clash-verge-sysinfo = { path = "crates/tauri-plugin-clash-verge-sysinfo" }
-tracing = "0.1.44"
+tracing = "0.1.45"
 
-tauri = { version = "2.13.0" }
+tauri = { version = "2.13.1" }
 tauri-plugin-clipboard-manager = "2.5.0"
 parking_lot = "0.13.0"
 anyhow = "1.0.105"
@@ -86,15 +86,15 @@ boa_engine = "0.22.0"
 futures = "0.3.34"
 loom = "0.7.3"
 proptest = "1.12.0"
-chrono = "0.4.45"
+chrono = "0.4.46"
 criterion = { version = "0.8.2", features = ["async_tokio"] }
-tokio = { version = "1.54.1", features = [
+tokio = { version = "1.54.2", features = [
   "rt-multi-thread",
   "macros",
   "time",
   "sync",
 ] }
-flexi_logger = "0.32.0"
+flexi_logger = "0.32.1"
 log = "0.4.35"
 reqwest = { version = "0.13.5", features = [
   "json",
@@ -111,7 +111,7 @@ serde_json = { version = "1.0.157" }
 serde_yaml_ng = { version = "0.10.0" }
 sha2 = "0.11.2"
 specta = "=2.0.0-rc.26"
-socket2 = "0.6.5"
+socket2 = "0.6.7"
 
 # *** For Windows platform only ***
 deelevate = "0.2.0"

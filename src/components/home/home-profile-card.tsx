@@ -298,7 +298,7 @@ export const HomeProfileCard = ({
       onProfileUpdated?.()
 
       // 刷新首页数据
-      refreshAll()
+      refreshAll().catch(console.error)
     } catch (err) {
       showNotice.error(err, 3000)
     } finally {
@@ -308,7 +308,7 @@ export const HomeProfileCard = ({
 
   // 导航到订阅页面
   const goToProfiles = useCallback(() => {
-    navigate('/profile')
+    Promise.resolve(navigate('/profile')).catch(console.error)
   }, [navigate])
 
   // 卡片标题

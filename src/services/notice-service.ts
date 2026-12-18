@@ -81,6 +81,7 @@ const CODED_ERROR_TRANSLATION_KEYS: Readonly<Record<string, TranslationKey>> = {
   PROFILE_SUBSCRIPTION_PASSWORD_INCORRECT:
     'profiles.modals.subscriptionPassword.incorrect',
   PROFILE_UPDATE_FAILED: 'profiles.page.feedback.errors.updateFailed',
+  PROXY_CHAIN_UNAVAILABLE: 'proxies.page.chain.unavailable',
   SERVICE_INSTALL_FAILED: 'settings.feedback.errors.clashService.installFailed',
   SERVICE_REINSTALL_FAILED:
     'settings.feedback.errors.clashService.reinstallFailed',
@@ -296,7 +297,7 @@ function extractDisplayText(input: unknown): string | undefined {
   try {
     return JSON.stringify(input)
   } catch {
-    return String(input)
+    return typeof input === 'bigint' ? input.toString() : undefined
   }
 }
 
