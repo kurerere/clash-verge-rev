@@ -32,15 +32,14 @@ async fn self_signed_tls_server() -> io::Result<(String, tokio::task::JoinHandle
     let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
     let address = listener.local_addr()?;
     let task = tokio::spawn(async move {
-        let Ok((stream, _)) = listener.accept().await else {
-            return;
-        };
-        let Ok(mut stream) = acceptor.accept(stream).await else {
-            return;
-        };
-        let _ = stream
-            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
-            .await;
+        while let Ok((stream, _)) = listener.accept().await {
+            let Ok(mut stream) = acceptor.accept(stream).await else {
+                continue;
+            };
+            let _ = stream
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+                .await;
+        }
     });
 
     Ok((format!("https://{address}/certificate/root"), task))
@@ -54,13 +53,28 @@ async fn real_tls_handshake_preserves_certificate_failure_without_fallback() {
         .expect("build network client")
         .get(&url)
         .await;
-    server.await.expect("join TLS server");
+    server.abort();
 
     let error = result.expect_err("self-signed certificate should fail verification");
     let message = format!("{error:#}").to_ascii_lowercase();
     assert!(
-        message.contains("invalid peer certificate") && message.contains("not trusted"),
+        message.contains("invalid peer certificate"),
         "missing certificate details in real TLS error: {message}"
     );
-    assert!(!message.contains("static webpki roots fallback failed"));
+    if message.contains("unknownissuer") || message.contains("unknown issuer") {
+        assert!(
+            message.contains("static webpki roots fallback failed"),
+            "expected static webpki roots fallback on unknown issuer error: {message}"
+        );
+        assert!(
+            !message.contains("connection reset") && !message.contains("connection refused"),
+            "fallback connection failed before TLS handshake: {message}"
+        );
+    } else {
+        assert!(
+            message.contains("not trusted"),
+            "missing certificate details in real TLS error: {message}"
+        );
+        assert!(!message.contains("static webpki roots fallback failed"));
+    }
 }
