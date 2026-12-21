@@ -12,6 +12,11 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 const report = process.env.CVR_LINT_REPORT === '1'
+const nodeScripts = [
+  'scripts-workflow/release.mjs',
+  '.githooks/setup.mjs',
+  'scripts/{build,checks,ci,contract,i18n,lib,release}/*.mjs',
+]
 const localStorageRestriction = {
   globals: ['localStorage'],
   checkGlobalObject: true,
@@ -160,7 +165,7 @@ export default defineConfig([
   pluginESx.configs['flat/restrict-to-es2022'],
   {
     files: ['**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
-    ignores: ['scripts/*.mjs', 'scripts-workflow/**/*.mjs'],
+    ignores: nodeScripts,
 
     plugins: {
       js: eslintJS,
@@ -286,8 +291,7 @@ export default defineConfig([
   {
     files: ['**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
     ignores: [
-      'scripts/*.mjs',
-      'scripts-workflow/**/*.mjs',
+      ...nodeScripts,
       'scripts/perf/*.{mjs,mts}',
       'eslint.config.ts',
       'vite.config.mts',
@@ -299,7 +303,7 @@ export default defineConfig([
     languageOptions: { globals: globals.node },
   },
   {
-    files: ['scripts/*.mjs', 'scripts-workflow/**/*.mjs'],
+    files: nodeScripts,
     extends: [eslintJS.configs.recommended],
     languageOptions: { globals: globals.node },
     rules: {
@@ -317,7 +321,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['scripts-workflow/**/*.mjs'],
+    files: ['scripts/release/release.mjs'],
     rules: { 'es-x/no-object-groupby': 'off' },
   },
   {
