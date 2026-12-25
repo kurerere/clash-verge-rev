@@ -14,8 +14,6 @@ pub async fn patch_clash(patch: &Mapping) -> Result<()> {
     .await
 }
 
-/// Apply a patch, then reconcile TUN when its setting changes.
-///
 /// TUN patches do not always produce a Run State transition, so reconciliation is explicit.
 pub async fn patch_verge(patch: &IVerge, not_save_file: bool) -> Result<()> {
     apply_verge_patch(patch, not_save_file).await?;
@@ -25,7 +23,6 @@ pub async fn patch_verge(patch: &IVerge, not_save_file: bool) -> Result<()> {
     Ok(())
 }
 
-/// Apply a patch without post-update reconciliation.
 pub(super) async fn apply_verge_patch(patch: &IVerge, not_save_file: bool) -> Result<()> {
     let config_write = Config::lock_config_write().await;
     apply_verge_patch_locked(&config_write, patch, not_save_file).await
@@ -53,4 +50,26 @@ pub async fn fetch_verge_config() -> Result<SharedDraft<IVerge>> {
     let draft = Config::verge().await;
     let data = draft.data_arc();
     Ok(data)
+}
+
+pub(crate) fn tailscale_route_conflicts(settings: &crate::config::tailscale::TailscaleSettings) -> Result<Vec<String>> {
+    use network_interface::{NetworkInterface, NetworkInterfaceConfig as _};
+
+    let routes = settings.networks()?;
+    let mut conflicts = std::collections::BTreeSet::new();
+    for interface in NetworkInterface::show()? {
+        for addr in interface.addr {
+            let local = addr
+                .netmask()
+                .and_then(|mask| ipnet::IpNet::with_netmask(addr.ip(), mask).ok())
+                .unwrap_or_else(|| addr.ip().into())
+                .trunc();
+            for route in &routes {
+                if route.contains(&local) || local.contains(route) {
+                    conflicts.insert(format!("{route} · {} ({local})", interface.name));
+                }
+            }
+        }
+    }
+    Ok(conflicts.into_iter().collect())
 }

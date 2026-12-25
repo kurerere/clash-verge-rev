@@ -10,7 +10,6 @@ use tauri_plugin_clash_verge_sysinfo;
 #[specta::specta]
 pub async fn get_sys_proxy() -> CmdResult<SystemProxy> {
     Sysopt::global().wait_idle().await;
-    // With no network service there is no proxy configured anywhere, which reads as disabled.
     let sys_proxy = match Sysproxy::get_system_proxy() {
         Err(error) if proxy_control::is_missing_network_service(&error) => Sysproxy::default(),
         other => other.stringify_err()?,
@@ -64,6 +63,12 @@ pub fn get_system_hostname() -> String {
 #[specta::specta]
 pub fn get_network_interfaces() -> Vec<String> {
     tauri_plugin_clash_verge_sysinfo::list_network_interfaces()
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn tailscale_route_conflicts(settings: crate::config::tailscale::TailscaleSettings) -> CmdResult<Vec<String>> {
+    crate::feat::tailscale_route_conflicts(&settings).stringify_err()
 }
 
 #[tauri::command]

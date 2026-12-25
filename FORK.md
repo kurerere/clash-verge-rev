@@ -60,6 +60,6 @@ upstream contract; this file holds only what differs here.
 
 - Syncing upstream: remote `upstream` is fetch-only; `git fetch upstream && git merge upstream/dev`.
   On conflicts, keep the fork's values for the updater config, the release
-  link in `update-viewer.tsx` and the version regex in `scripts/release-version.mjs`.
+  link in `update-viewer.tsx` and the version regex in `scripts/release/version.mjs`.
 - Releasing: push a `vX.Y.Z-kure.N` annotated tag; `fork-release.yml` builds
   and publishes it.

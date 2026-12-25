@@ -73,7 +73,6 @@ import {
 import { debugLog } from '@/utils/debug'
 import { isValidUrl } from '@/utils/network'
 
-// 与 src-tauri/src/main.rs 的 worker_limit 上限(8)保持一致，避免前后端更新风暴不对齐
 const PROFILE_UPDATE_WORKER_LIMIT = 8
 const profilePointerSensor = PointerSensor.configure({
   activationConstraints: () => undefined,
@@ -148,7 +147,7 @@ const ProfilePage = () => {
       await Promise.all([revalidateQuery(['getRuntimeLogs']), mutateProfiles()])
 
       await new Promise((resolve) => setTimeout(resolve, 500))
-      await onEnhance(false)
+      if (!(await onEnhance(false))) return
 
       showNotice.success(
         'profiles.page.feedback.notices.forceRefreshCompleted',
@@ -199,7 +198,7 @@ const ProfilePage = () => {
 
     const handleImportSuccess = async (noticeKey: string) => {
       showNotice.success(noticeKey)
-      setUrl('')
+      setUrl((current) => (current === url ? '' : current))
       await performRobustRefresh(prevCurrent)
     }
     try {
@@ -261,7 +260,6 @@ const ProfilePage = () => {
     }
   }
 
-  // `useProfiles` already retries three times; add only one business-level retry.
   const performRobustRefresh = async (prevCurrent?: string | null) => {
     let retryCount = 0
     const maxRetries = 1
@@ -315,19 +313,21 @@ const ProfilePage = () => {
     if (canceled || !target || !isSortable(source)) return
 
     const { index: newIndex, initialIndex: oldIndex } = source.sortable
+    const activeId = profileItems[oldIndex]?.uid
+    if (activeId !== source.id) {
+      setProfileDndRevision((revision) => revision + 1)
+      return
+    }
     if (
-      oldIndex < 0 ||
       newIndex < 0 ||
-      oldIndex >= profileItems.length ||
       newIndex >= profileItems.length ||
       oldIndex === newIndex
     ) {
       return
     }
 
-    const activeId = profileItems[oldIndex]?.uid
     const overId = profileItems[newIndex]?.uid
-    if (activeId == null || overId == null || activeId === overId) return
+    if (overId == null || activeId === overId) return
 
     try {
       await mutate(() => reorderProfile(activeId, overId), {
@@ -348,7 +348,7 @@ const ProfilePage = () => {
   )
 
   const onEnhance = useLockFn(async (notifySuccess: boolean) => {
-    if (getProfileSwitch()) return
+    if (getProfileSwitch()) return false
 
     const currentProfiles = currentActivatings()
     setActivatings((prev) => [...new Set([...prev, ...currentProfiles])])
@@ -358,7 +358,7 @@ const ProfilePage = () => {
         id: 'enhance-profiles',
         errorNotice: false,
       })
-      if (!(result.ok && result.value === true)) return
+      if (!(result.ok && result.value === true)) return false
       mutateLogs().catch(console.error)
       if (notifySuccess) {
         showNotice.success(
@@ -366,8 +366,10 @@ const ProfilePage = () => {
           1000,
         )
       }
+      return true
     } catch (err: any) {
       showNotice.error(err, 3000)
+      return false
     } finally {
       setActivatings([])
     }
@@ -404,6 +406,7 @@ const ProfilePage = () => {
         },
         2000,
         {
+          leading: false,
           trailing: true,
         },
       )
@@ -411,7 +414,6 @@ const ProfilePage = () => {
 
       const updateOne = async (uid: string) => {
         try {
-          // Per-uid id: the worker pool must not dedupe distinct subscriptions.
           const result = await withSubscriptionPassword(
             (pw) =>
               mutate(
@@ -445,6 +447,7 @@ const ProfilePage = () => {
         const active = Math.min(PROFILE_UPDATE_WORKER_LIMIT, uids.length)
         await Promise.allSettled(Array.from({ length: active }, worker))
       } finally {
+        throttleMutate.cancel()
         setLoadingProfiles(uids, false)
         mutateProfiles().catch(console.error)
       }
@@ -485,10 +488,6 @@ const ProfilePage = () => {
     })
   }, [])
 
-  // Item-grid callbacks stay identity-stable so ProfileItem's memo holds
-  // across unrelated page state (URL input keystrokes, switch spinners).
-  // onEnhance/onDelete are useLockFn wrappers whose identity changes every
-  // render, so they are read through refs here.
   const onEnhanceRef = useRef(onEnhance)
   onEnhanceRef.current = onEnhance
   const onDeleteRef = useRef(onDelete)
@@ -545,6 +544,7 @@ const ProfilePage = () => {
   const deleteSelectedProfiles = useLockFn(async () => {
     if (selectedProfiles.size === 0) return
 
+    const deleted: string[] = []
     try {
       const currentActivating =
         profiles.current && selectedProfiles.has(profiles.current)
@@ -558,6 +558,7 @@ const ProfilePage = () => {
           id: 'delete-profile',
           errorNotice: false,
         })
+        deleted.push(uid)
       }
 
       await mutateProfiles()
@@ -568,6 +569,16 @@ const ProfilePage = () => {
 
       showNotice.success('profiles.page.feedback.notifications.batchDeleted')
     } catch (err: any) {
+      if (deleted.length > 0) {
+        setSelectedProfiles((prev) => {
+          const remaining = new Set(prev)
+          for (const uid of deleted) remaining.delete(uid)
+          return remaining
+        })
+        if (deleted.length < selectedProfiles.size) {
+          Promise.all([mutateProfiles(), mutateLogs()]).catch(console.error)
+        }
+      }
       showNotice.error(err)
     } finally {
       setActivatings([])
@@ -589,7 +600,6 @@ const ProfilePage = () => {
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           {!batchMode ? (
             <>
-              {/* Batch mode toggle button */}
               <IconButton
                 size="small"
                 color="inherit"
@@ -626,7 +636,6 @@ const ProfilePage = () => {
                 <LocalFireDepartmentRounded />
               </IconButton>
 
-              {/* 故障检测和紧急恢复按钮 */}
               {(error || isStale) && (
                 <IconButton
                   size="small"
@@ -783,7 +792,6 @@ const ProfilePage = () => {
               mb: 1.5,
               display: 'grid',
               overflow: 'hidden',
-              // Up to 4 columns until a column would pass 480px, then more; 24px is the 3 gaps from `gap: 1`.
               gridTemplateColumns:
                 'repeat(auto-fill, minmax(clamp(260px, calc((100% - 24px) / 4), 480px), 1fr))',
               gap: 1,

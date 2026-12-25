@@ -16,8 +16,6 @@ const FLUSH_DELAY_MS = 50
 type LogType = ILogItem['type']
 
 const DEFAULT_LOG_TYPES: LogType[] = ['debug', 'info', 'warning', 'error']
-// Shared empty fallback: a fresh [] would give `refresh` a new identity on
-// every render and re-run the snapshot effect while logs stream.
 const EMPTY_LOGS: ILogItem[] = []
 const LOG_LEVEL_FILTERS: Record<LogLevel, LogType[]> = {
   DEBUG: DEFAULT_LOG_TYPES,
@@ -60,6 +58,7 @@ export const useLogData = (options?: { enabled?: boolean }) => {
   const logLevel = clashLog.logLevel.toUpperCase() as LogLevel
   const allowedTypes = LOG_LEVEL_FILTERS[logLevel] ?? DEFAULT_LOG_TYPES
   const hasLoadedInitialLogsRef = useRef(false)
+  const discardPendingRef = useRef<(() => void) | null>(null)
 
   const { response, refresh, setData } = useMihomoWsSubscription<
     ILogItem[],
@@ -73,8 +72,10 @@ export const useLogData = (options?: { enabled?: boolean }) => {
       const buffer: ILogItem[] = []
       let flushTimeStr: string | null = null
 
-      const clearFlushTimer = () => {
-        if (flushTimer) {
+      discardPendingRef.current = () => {
+        buffer.length = 0
+        flushTimeStr = null
+        if (flushTimer !== null) {
           clearTimeout(flushTimer)
           flushTimer = null
         }
@@ -110,7 +111,8 @@ export const useLogData = (options?: { enabled?: boolean }) => {
             return
           }
           const logs = await getClashLogs().catch(() => undefined)
-          if (!logs || !isCurrentSocket(ws)) return
+          if (!logs || !isCurrentSocket(ws) || hasLoadedInitialLogsRef.current)
+            return
           hasLoadedInitialLogsRef.current = true
           next((current) => {
             if (!current || current.length === 0) {
@@ -119,7 +121,10 @@ export const useLogData = (options?: { enabled?: boolean }) => {
             return current
           })
         },
-        cleanup: clearFlushTimer,
+        cleanup: () => {
+          discardPendingRef.current?.()
+          discardPendingRef.current = null
+        },
       }
     },
   })
@@ -141,14 +146,11 @@ export const useLogData = (options?: { enabled?: boolean }) => {
     refresh()
   }, [logLevel, refresh])
 
-  const refreshGetClashLog = (clear = false) => {
-    if (clear) {
-      setData([])
-    } else {
-      hasLoadedInitialLogsRef.current = false
-      refresh()
-    }
+  const clearLogs = () => {
+    hasLoadedInitialLogsRef.current = true
+    discardPendingRef.current?.()
+    setData([])
   }
 
-  return { response, refreshGetClashLog }
+  return { response, clearLogs }
 }

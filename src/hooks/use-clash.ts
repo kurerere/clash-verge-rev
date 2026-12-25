@@ -76,13 +76,19 @@ export const useRuntimeConfig = (shouldFetch: boolean = true) => {
   })
 }
 
-// Fault-tolerant fallback for the current proxy mode, read straight from the
-// saved clash config on the backend (bypasses the strict BaseConfig path).
 export const useClashMode = (shouldFetch: boolean = true) => {
   return useQuery({
     queryKey: ['getClashMode'],
     queryFn: getClashMode,
     enabled: shouldFetch,
+  })
+}
+
+const patchClash = async (patch: Partial<IConfigData>) => {
+  await mutate(() => patchClashConfig(patch), {
+    id: 'patch-clash-config',
+    revalidate: [['getRuntimeConfig']],
+    errorNotice: false,
   })
 }
 
@@ -94,9 +100,6 @@ export const useClash = () => {
     queryFn: getVersion,
   })
 
-  // Stable identity: consumers pass mutateClash into their own callbacks.
-  // revalidateQuery hits the same cache key refetch would, without capturing
-  // the per-render refetch closure.
   const mutateClash = useCallback(
     (updater?: MutateClashUpdater, revalidate?: boolean) => {
       if (updater === undefined) {
@@ -110,14 +113,6 @@ export const useClash = () => {
     },
     [],
   )
-
-  const patchClash = useLockFn(async (patch: Partial<IConfigData>) => {
-    await mutate(() => patchClashConfig(patch), {
-      id: 'patch-clash-config',
-      revalidate: [['getRuntimeConfig']],
-      errorNotice: false,
-    })
-  })
 
   const version = versionData?.meta
     ? `${versionData.version} Mihomo`

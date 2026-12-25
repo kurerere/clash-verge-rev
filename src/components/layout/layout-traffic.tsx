@@ -42,8 +42,6 @@ const TrafficUnavailableFallback = () => {
   )
 }
 
-// Stable identities keep the emotion sx cache effective across the ~1Hz
-// traffic-driven re-renders of LayoutTraffic.
 const boxStyle = {
   sx: {
     display: 'flex',
@@ -118,7 +116,7 @@ export const LayoutTraffic = () => {
         {trafficGraph && pageVisible && (
           <div
             style={{ width: '100%', height: 60, marginBottom: 6 }}
-            onClick={trafficRef.current?.toggleStyle}
+            onClick={() => trafficRef.current?.toggleStyle()}
           >
             <TrafficGraph ref={trafficRef} />
           </div>

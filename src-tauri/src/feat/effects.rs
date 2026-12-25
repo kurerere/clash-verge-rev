@@ -84,6 +84,7 @@ verge_registry! {
     sysproxy_tray_icon => [TrayIcon];
     tun_tray_icon => [TrayIcon];
     enable_tun_mode => Tun;
+    tailscale => [ClashConfig];
     enable_auto_launch => [Autostart];
     enable_silent_start => NoEffect;
     enable_system_proxy => [SystemProxy, TrayMenu, TrayTooltip, TrayIcon];
@@ -151,7 +152,7 @@ pub(super) fn clash_effects(patch: &serde_yaml_ng::Mapping) -> EffectPlan {
         effects.extend(match key.as_str() {
             Some("secret" | "external-controller") => &[Effect::RestartCore][..],
             Some("allow-lan") => &[Effect::ClashConfig][..],
-            Some("mode") => &[Effect::ClashConfig, Effect::TrayMenu, Effect::TrayIcon][..],
+            Some("mode") => &[Effect::ClashConfig, Effect::TrayMenu][..],
             _ => {
                 logging!(
                     warn,
@@ -162,7 +163,6 @@ pub(super) fn clash_effects(patch: &serde_yaml_ng::Mapping) -> EffectPlan {
             }
         });
     }
-    // These branches were exclusive: restart supersedes reload, and allow-lan precedes mode.
     if effects.contains(&Effect::RestartCore) {
         effects.retain(|effect| *effect == Effect::RestartCore);
     } else if patch.contains_key("allow-lan") {
@@ -282,11 +282,10 @@ mod tests {
             (clash_mapping(&[("secret", "s")]), &[Effect::RestartCore]),
             (
                 clash_mapping(&[("mode", "rule")]),
-                &[Effect::ClashConfig, Effect::TrayIcon, Effect::TrayMenu],
+                &[Effect::ClashConfig, Effect::TrayMenu],
             ),
             (clash_mapping(&[("allow-lan", "true")]), &[Effect::ClashConfig]),
             (clash_mapping(&[("not-a-known-key", "1")]), &[Effect::ClashConfig]),
-            // Restart supersedes reload; allow-lan precedes mode.
             (
                 clash_mapping(&[("secret", "s"), ("mode", "rule")]),
                 &[Effect::RestartCore],

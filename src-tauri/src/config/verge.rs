@@ -11,7 +11,6 @@ use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
 use tristr::alias::String;
 
-/// ### `verge.yaml` schema
 #[derive(Default, Debug, Clone, Deserialize, Serialize, specta::Type)]
 #[serde(default)]
 pub struct IVerge {
@@ -33,7 +32,6 @@ pub struct IVerge {
 
     pub traffic_graph: Option<bool>,
 
-    /// show memory info (only for Mihomo)
     pub enable_memory_usage: Option<bool>,
 
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -67,6 +65,9 @@ pub struct IVerge {
     pub tun_tray_icon: Option<bool>,
 
     pub enable_tun_mode: Option<bool>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tailscale: Option<super::tailscale::TailscaleSettings>,
 
     pub enable_auto_launch: Option<bool>,
 
@@ -119,7 +120,6 @@ pub struct IVerge {
 
     pub enable_auto_delay_detection: Option<bool>,
 
-    /// 自动检测当前节点延迟的间隔（分钟）
     pub auto_delay_detection_interval_minutes: Option<u64>,
 
     pub enable_builtin_enhanced: Option<bool>,
@@ -133,12 +133,10 @@ pub struct IVerge {
 
     pub enable_auto_backup_schedule: Option<bool>,
 
-    /// Automatic backup interval in hours
     pub auto_backup_interval_hours: Option<u64>,
 
     pub auto_backup_on_change: Option<bool>,
 
-    /// verge 的各种 port 用于覆盖 clash 的各种 port
     #[cfg(not(target_os = "windows"))]
     pub verge_redir_port: Option<u16>,
 
@@ -197,7 +195,6 @@ pub struct IVerge {
 
     pub enable_auto_light_weight_mode: Option<bool>,
 
-    /// 自动进入轻量模式的延迟（分钟）
     pub auto_light_weight_minutes: Option<u64>,
 
     pub enable_hover_jump_navigator: Option<bool>,
@@ -396,7 +393,7 @@ impl IVerge {
             auto_switch_selector_group: Some(true),
             auto_check_update: Some(true),
             enable_builtin_enhanced: Some(true),
-            auto_log_clean: Some(2), // 1: 1天, 2: 7天, 3: 30天, 4: 90天
+            auto_log_clean: Some(2),
             enable_auto_backup_schedule: Some(false),
             auto_backup_interval_hours: Some(24),
             auto_backup_on_change: Some(true),
@@ -449,6 +446,11 @@ impl IVerge {
         patch_opt_field!(self, patch, tun_tray_icon);
 
         patch_opt_field!(self, patch, enable_tun_mode);
+        if let Some(network) = &patch.tailscale {
+            let mut settings = network.clone();
+            settings.auth_key = None;
+            self.tailscale = Some(settings);
+        }
         patch_opt_field!(self, patch, enable_auto_launch);
         patch_opt_field!(self, patch, enable_silent_start);
         patch_opt_field!(self, patch, enable_hover_jump_navigator);

@@ -265,8 +265,8 @@ const ProfileItemBase = (props: ProfileItemProps) => {
   }, [completedUpdateRevision, fetchNextUpdateTime])
 
   const hasUrl = !!itemData.url
-  const hasExtra = !!extra // only subscription url has extra info
-  const hasHome = !!itemData.home // only subscription url has home page
+  const hasExtra = !!extra
+  const hasHome = !!itemData.home
 
   const { upload = 0, download = 0, total = 0 } = extra ?? {}
   const from = parseUrl(itemData.url!)
@@ -329,14 +329,17 @@ const ProfileItemBase = (props: ProfileItemProps) => {
 
   const profileDocument = useEditorDocument({
     open: fileOpen,
+    setOpen: setFileOpen,
     load: loadProfileDocument,
   })
   const mergeDocument = useEditorDocument({
     open: mergeOpen,
+    setOpen: setMergeOpen,
     load: loadMergeDocument,
   })
   const scriptDocument = useEditorDocument({
     open: scriptOpen,
+    setOpen: setScriptOpen,
     load: loadScriptDocument,
   })
 
@@ -399,9 +402,6 @@ const ProfileItemBase = (props: ProfileItemProps) => {
     })
   })
 
-  /// 0 不使用任何代理
-  /// 1 使用订阅好的代理
-  /// 2 至少使用一个代理，根据订阅，如果没订阅，默认使用系统代理
   const onUpdate = useLockFn(async (type: 0 | 1 | 2): Promise<void> => {
     setAnchorEl(null)
     setLoading(true)
@@ -441,14 +441,11 @@ const ProfileItemBase = (props: ProfileItemProps) => {
 
       mutateProfiles().catch(console.error)
     } catch {
-      // Manual update failures are reported by the backend notice.
     } finally {
       setLoading(false)
     }
   })
 
-  // The context menu is closed on almost every render; building its items
-  // only while open keeps the idle path allocation-free.
   const menuItems: ContextMenuItem[] =
     anchorEl === null
       ? EMPTY_CONTEXT_MENU
@@ -611,36 +608,32 @@ const ProfileItemBase = (props: ProfileItemProps) => {
     justifyContent: 'space-between',
   }
 
-  const handleSaveProfileDocument = useLockFn(async () => {
+  const handleSaveProfileDocument = async () => {
     const currentValue = profileDocument.value
     const result = await mutate(() => saveProfileFile(uid!, currentValue), {
       id: `save-profile-file:${uid}`,
       errorNotice: false,
     })
-    if (!(result.ok && result.value === true)) {
-      await profileDocument.reload()
-      return
-    }
+    if (!result.ok || !result.value) return false
     onSave?.(id, profileDocument.savedValue, currentValue)
     profileDocument.markSaved(currentValue)
-  })
+    return true
+  }
 
-  const handleSaveMergeDocument = useLockFn(async () => {
+  const handleSaveMergeDocument = async () => {
     const mergeUid = option?.merge ?? ''
     const currentValue = mergeDocument.value
     const result = await mutate(() => saveProfileFile(mergeUid, currentValue), {
       id: `save-profile-file:${mergeUid}`,
       errorNotice: false,
     })
-    if (!(result.ok && result.value === true)) {
-      await mergeDocument.reload()
-      return
-    }
+    if (!result.ok || !result.value) return false
     onSave?.(id, mergeDocument.savedValue, currentValue)
     mergeDocument.markSaved(currentValue)
-  })
+    return true
+  }
 
-  const handleSaveScriptDocument = useLockFn(async () => {
+  const handleSaveScriptDocument = async () => {
     const scriptUid = option?.script ?? ''
     const currentValue = scriptDocument.value
     const result = await mutate(
@@ -650,13 +643,11 @@ const ProfileItemBase = (props: ProfileItemProps) => {
         errorNotice: false,
       },
     )
-    if (!(result.ok && result.value === true)) {
-      await scriptDocument.reload()
-      return
-    }
+    if (!result.ok || !result.value) return false
     onSave?.(id, scriptDocument.savedValue, currentValue)
     scriptDocument.markSaved(currentValue)
-  })
+    return true
+  }
 
   return (
     <Box ref={setElement} sx={{ position: 'relative', borderRadius: '8px' }}>

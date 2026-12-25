@@ -111,7 +111,6 @@ export async function getClashInfo() {
   return commands.getClashInfo()
 }
 
-// Fallback mode read independent of strict mihomo `/configs` deserialization.
 export async function getClashMode() {
   return commands.getClashMode()
 }
@@ -144,7 +143,6 @@ export async function patchClashMode(payload: string) {
   return commands.patchClashMode(payload)
 }
 
-/** Sends one selection pair so the backend can merge against current profile state. */
 export async function switchProxyNode(
   groupName: string,
   proxyName: string,
@@ -161,7 +159,6 @@ export async function getProxyView(): Promise<ProxyViewV1> {
   return view
 }
 
-// getClashLogs matches both patterns against every log line.
 const CLASH_LOG_REGEX = /time="(.+?)"\s+level=(.+?)\s+msg="(.+?)"/
 const CLASH_LOG_NEW_REGEX = /(.+?)\s+(.+?)\s+(.+)/
 
@@ -384,6 +381,10 @@ export async function downloadIconCache(url: string, name: string) {
   return commands.downloadIconCache(url, name)
 }
 
+export const tailscaleRouteConflicts = (
+  settings: NonNullable<IVergeConfig['tailscale']>,
+) => commands.tailscaleRouteConflicts(settings)
+
 export async function getNetworkInterfaces() {
   return commands.getNetworkInterfaces()
 }
@@ -446,8 +447,6 @@ export async function listWebDavBackup() {
 export async function listLocalBackup() {
   return commands.listLocalBackup()
 }
-
-/** Consistent core/service snapshot with backend-derived availability flags. */
 
 export const getRuntimeState = async () => {
   return commands.getRuntimeState()

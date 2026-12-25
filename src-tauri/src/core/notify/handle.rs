@@ -10,6 +10,16 @@ use tauri_plugin_mihomo::{Mihomo, MihomoExt as _};
 use tristr::alias::String;
 
 use super::notification::{FrontendEvent, NotificationSystem};
+#[cfg(target_os = "macos")]
+use crate::process::AsyncHandler;
+
+/// Time for the next app to take over the menu bar after this one hides.
+#[cfg(target_os = "macos")]
+const MENU_BAR_HANDOVER: std::time::Duration = std::time::Duration::from_millis(300);
+
+/// Counts returns to the Dock, so reopening the window cancels a pending `leave_dock`.
+#[cfg(target_os = "macos")]
+static DOCK_SHOWS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 #[derive(Debug)]
 pub struct Handle {
@@ -48,10 +58,6 @@ impl Handle {
         super::announce(super::Refresh::Verge);
     }
 
-    /// Push a Run State snapshot to the frontend.
-    ///
-    /// Sent on every transition, so the frontend does not have to poll to notice that the Core
-    /// stopped or that the Service came back.
     pub fn notify_run_state(state: &crate::core::runstate::RunStateView) {
         Self::send_event(FrontendEvent::RunStateChanged { state: state.clone() });
     }
@@ -112,10 +118,29 @@ impl Handle {
     }
 
     pub fn set_activation_policy_regular(&self) {
+        DOCK_SHOWS.fetch_add(1, Ordering::SeqCst);
         let _ = self.set_activation_policy(tauri::ActivationPolicy::Regular);
+        // Undo `leave_dock`: windows of a hidden app can be neither shown nor focused.
+        let _ = Self::app_handle().show();
     }
 
     pub fn set_activation_policy_accessory(&self) {
         let _ = self.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    }
+
+    /// Drops the Dock icon after the main window is gone. Switching to Accessory while the app
+    /// still owns the menu bar makes macOS slide the menu bar out and back in.
+    pub fn leave_dock(&self) {
+        let shows = DOCK_SHOWS.load(Ordering::SeqCst);
+        let _ = Self::app_handle().hide();
+        AsyncHandler::spawn(move || async move {
+            tokio::time::sleep(MENU_BAR_HANDOVER).await;
+            // Checked on the main thread, where a concurrent reopen applies its Regular policy.
+            let _ = Self::app_handle().run_on_main_thread(move || {
+                if DOCK_SHOWS.load(Ordering::SeqCst) == shows {
+                    Self::global().set_activation_policy_accessory();
+                }
+            });
+        });
     }
 }
