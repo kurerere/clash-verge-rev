@@ -20,7 +20,7 @@ custom-protocol = ["tauri/custom-protocol"]
 tauri-dev = ["dep:tauri-plugin-devtools"]
 tokio-trace = ["clash-verge-logging/tokio-trace"]
 chrome-trace = ["clash-verge-logging/chrome-trace"]
-clippy = ["tauri/test"]
+headless = ["tauri/test"]
 perf-harness = ["dep:tauri-plugin-wdio-webdriver"]
 
 [package.metadata.bundle]
@@ -30,6 +30,7 @@ identifier = "io.github.clash-verge-rev.clash-verge-rev"
 tauri-build = { version = "2.8.1", features = [] }
 
 [dependencies]
+clash-verge-dns-policy = { workspace = true }
 clash-verge-draft = { workspace = true }
 clash-verge-task = { workspace = true }
 clash-verge-media-unlock = { workspace = true }
@@ -43,6 +44,7 @@ clash-verge-profile-script = { workspace = true }
 clash-verge-proxy-view = { workspace = true }
 clash-verge-profile = { workspace = true }
 clash-verge-backup-archive = { workspace = true }
+clash-verge-network = { workspace = true }
 tauri-plugin-clash-verge-sysinfo = { workspace = true }
 tauri-plugin-clipboard-manager = { workspace = true }
 tauri = { workspace = true, features = [
@@ -68,13 +70,13 @@ dirs = "7.0.0"
 dunce = "1.0.5"
 nanoid = "0.5"
 chrono = { workspace = true }
-http-body-util = "0.1.5"
-percent-encoding = "2.3.2"
 reqwest = { workspace = true }
 sysproxy = { git = "https://github.com/clash-verge-rev/sysproxy-rs.git", rev = "995ad8130bc6b9c5afb6ee46196dc60111baae76", version = "0.7.3", features = [
   "guard",
 ] }
 network-interface = { version = "2.0.5", features = ["serde"] }
+ipnet = { workspace = true }
+sha2 = { workspace = true }
 tauri-plugin-shell = "2.6.0"
 tauri-plugin-opener = "2.7.3"
 tauri-plugin-dialog = { version = "2.9.0", default-features = false, features = ["gtk3"] }
@@ -86,7 +88,6 @@ flate2 = "1.1.11"
 reqwest_dav = "0.4.0"
 aes-gcm = { version = "0.11.1" }
 base64 = "0.23.1"
-sha2 = { workspace = true }
 getrandom = "0.4.4"
 futures = { workspace = true }
 gethostname = "1.1.0"
@@ -101,19 +102,17 @@ clash_verge_service_ipc = { git = "https://github.com/clash-verge-rev/clash-verg
 arc-swap = "1.9.5"
 tokio-rustls = "0.26.6"
 rustls = { version = "0.23.49", features = ["aws_lc_rs"] }
-webpki-roots = "1.0.12"
 dark-light = "3.0.0"
 bytes = "1.12.2"
 tokio-util = { version = "0.7.20", features = ["time"] }
 specta = { workspace = true, features = ["derive", "function", "serde_json"] }
-tauri-specta = { version = "=2.0.0-rc.26", features = ["derive", "typescript"] }
-specta-typescript = "=0.0.13"
+tauri-specta = { version = "=2.0.0-rc.26", features = ["derive"] }
 aes = "0.9.2"
 cbc = { version = "0.2.0", features = ["alloc"] }
 md-5 = "0.10.6"
 
 [target.'cfg(unix)'.dependencies]
-libc = "0.2.191"
+libc = "0.2.192"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.19"
@@ -125,7 +124,7 @@ clash-verge-signal = { workspace = true }
 rfd = { version = "0.18.0", default-features = false, features = ["common-controls-v6"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-tauri-plugin-wdio-webdriver = { version = "=2.0.0-next.1", optional = true }
+tauri-plugin-wdio-webdriver = { version = "=2.0.0", optional = true }
 objc2 = "0.6.5"
 objc2-foundation = { version = "0.3.2", features = [
   "NSString",
@@ -150,7 +149,7 @@ objc2-app-kit = { version = "0.3.2", features = [
 
 [target.'cfg(windows)'.dependencies]
 deelevate = { workspace = true }
-quick-xml = "0.42.0"
+quick-xml = "0.43.0"
 runas = "=1.2.0"
 winreg = "0.56.0"
 windows-service = "0.8.1"
@@ -168,6 +167,8 @@ tauri-plugin-global-shortcut = "2.4.1"
 tauri-plugin-updater = "2.14.1"
 
 [dev-dependencies]
+specta-typescript = "=0.0.13"
+tauri-specta = { version = "=2.0.0-rc.26", features = ["typescript"] }
 tokio = { workspace = true, features = ["test-util"] }
 warp = { version = "0.4.4", features = ["test"] }
 

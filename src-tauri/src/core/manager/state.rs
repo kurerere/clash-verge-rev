@@ -64,7 +64,6 @@ where
 {
     let attempts = NonZeroUsize::new(attempts).ok_or_else(|| anyhow::anyhow!("service start failed"))?;
     retry(RetryPolicy::fixed(attempts, retry_delay), |attempt| {
-        // The Windows Service IPC future would otherwise inflate every enclosing lifecycle future.
         let future = Box::pin(start());
         async move {
             future.await.map_err(|error| {
@@ -90,8 +89,6 @@ where
 }
 
 impl CoreManager {
-    /// Restores profile selections before callers enable the system proxy.
-    /// The bounded first pass continues in the background, and later calls supersede earlier ones.
     pub(super) async fn restore_selected_nodes(&self) {
         if PROFILE_SELECTIONS_PENDING_COMMIT
             .try_with(|pending| *pending)
@@ -182,6 +179,17 @@ use {
     },
 };
 
+#[cfg(unix)]
+struct PreviousUmask(libc::mode_t);
+
+#[cfg(unix)]
+impl Drop for PreviousUmask {
+    fn drop(&mut self) {
+        // SAFETY: umask takes a mode by value; this is the mode returned at entry.
+        unsafe { libc::umask(self.0) };
+    }
+}
+
 impl CoreManager {
     pub async fn get_clash_logs(&self) -> Result<Vec<String>> {
         match *self.get_running_mode() {
@@ -219,8 +227,6 @@ impl CoreManager {
         #[cfg(unix)]
         discard_unwritable_core_cache(&config_dir);
 
-        #[cfg(unix)]
-        let previous_mask = unsafe { tauri_plugin_clash_verge_sysinfo::libc::umask(0o077) };
         let command = super::core_command(clash_core.as_str())
             .map_err(|error| anyhow::anyhow!("failed to build sidecar command for core {clash_core:?}: {error:#}"))?;
         let command = command.args([
@@ -240,7 +246,13 @@ impl CoreManager {
             "LISTEN_NAMEDPIPE_SDDL",
             crate::core::owner_identity::current_user_pipe_sddl()?,
         );
-        let (mut rx, child) = command.spawn().map_err(|error| {
+        let spawned = {
+            #[cfg(unix)]
+            // SAFETY: 0o077 is a valid file creation mask; umask takes no pointers.
+            let _previous_mask = PreviousUmask(unsafe { libc::umask(0o077) });
+            command.spawn()
+        };
+        let (mut rx, child) = spawned.map_err(|error| {
             anyhow::anyhow!(
                 "failed to start sidecar core {clash_core:?} with config {} and data directory {}: {error:#}",
                 config_file.display(),
@@ -269,11 +281,6 @@ impl CoreManager {
                     return Err(error);
                 }
             }
-        };
-
-        #[cfg(unix)]
-        unsafe {
-            tauri_plugin_clash_verge_sysinfo::libc::umask(previous_mask)
         };
 
         let pid = child.pid();
@@ -345,8 +352,6 @@ impl CoreManager {
         Ok(())
     }
 
-    /// Terminates the sidecar after its caller has successfully cleared the
-    /// system proxy.
     pub(super) async fn stop_core_by_sidecar_unprepared(&self) -> Result<()> {
         let process = self.sidecar.lock().process.take();
         if let Some(process) = process {
@@ -389,7 +394,6 @@ impl CoreManager {
 
     #[tracing::instrument(skip_all, level = "info", fields(config_file = %config_file.display()))]
     pub(super) async fn start_core_by_service_with_config(&self, config_file: &Path) -> Result<()> {
-        // 交接时等待 sidecar 释放 ext-controller 通道。
         #[cfg(target_os = "windows")]
         {
             use crate::constants::timing;
@@ -439,15 +443,6 @@ impl CoreManager {
     }
 }
 
-/// Drops a `cache.db` the current user cannot write before handing the directory to the core.
-///
-/// mihomo keeps `profile.store-selected` in `cache.db` inside its data directory. Service builds
-/// before the runtime staging rework ran the core as root against this same directory without a
-/// umask, leaving the file as `root:staff 0644`: still readable, so the core loads stale
-/// selections, but never writable again, so it silently stops recording new ones. Nothing
-/// repairs it either, because the service-side cleanup only runs inside the service. Removing it
-/// lets the core recreate the cache under the current user; the fake-ip leases and frozen
-/// selections that go with it could not be updated anyway.
 #[cfg(unix)]
 fn discard_unwritable_core_cache(config_dir: &Path) {
     let cache = config_dir.join("cache.db");
@@ -728,7 +723,6 @@ mod tests {
 
     #[test]
     fn returns_err_for_invalid_pid() {
-        // Windows PIDs are multiples of four; this one is effectively impossible.
         let result = create_and_assign_sidecar_job(0xFFFF_FFFC);
         assert!(result.is_err(), "expected Err for a non-existent PID");
     }

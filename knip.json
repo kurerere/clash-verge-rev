@@ -2,15 +2,15 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "src/polyfills/*.js!",
-    "scripts-workflow/renovate-assist.mjs",
+    "scripts/ci/renovate-assist.mjs",
+    "scripts/contract/generate.mjs",
     "scripts/perf/entry.tsx",
     "scripts/perf/tauri-core-shim.ts",
     "scripts/perf/vite.mts"
   ],
   "project": [
     "src/**/*.{js,jsx,ts,tsx,sass,scss}!",
-    "scripts/**/*.{js,mjs,mts,ts,tsx}",
-    "scripts-workflow/**/*.mjs"
+    "scripts/**/*.{js,mjs,mts,ts,tsx}"
   ],
   "include": [
     "files",

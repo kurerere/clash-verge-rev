@@ -33,7 +33,7 @@ const LogPage = () => {
   const { searchState, match, onSearch } = usePageSearch('logs')
   const {
     response: { data: logData },
-    refreshGetClashLog,
+    clearLogs,
   } = useLogData({ enabled: pageVisible })
 
   const filterLogs = useMemo(() => {
@@ -48,9 +48,7 @@ const LogPage = () => {
       if (logState !== 'all' && !data.type.includes(logState)) return false
       if (!hasSearch) return true
 
-      const searchText =
-        `${data.time || ''} ${data.type} ${data.payload}`.toLowerCase()
-      return match(searchText)
+      return match(`${data.time || ''} ${data.type} ${data.payload}`)
     })
   }, [logData, logState, match, searchState.text])
 
@@ -138,13 +136,7 @@ const LogPage = () => {
             />
           </IconButton>
 
-          <Button
-            size="small"
-            variant="contained"
-            onClick={() => {
-              refreshGetClashLog(true)
-            }}
-          >
+          <Button size="small" variant="contained" onClick={clearLogs}>
             {t('shared.actions.clear')}
           </Button>
         </Box>
